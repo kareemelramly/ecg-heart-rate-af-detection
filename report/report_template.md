@@ -7,14 +7,108 @@ Kareem · Hazem · Anan
 
 ## 1. Description of the Approach  *(Kareem)*
 
-- Signal and sampling rate (512 Hz, Data1 / Data2)
-- Step 1: 5-point derivative (equation, why: removes baseline drift, highlights QRS slopes)
-- Step 2: squaring (why)
-- Step 3: moving average, N = 31 (why 31 at 512 Hz ≈ 60 ms ≈ QRS width)
-- Step 4: autocorrelation A(m) (equation, lag range computed)
-- Edge handling choices
+### 1.1 Overview
 
-**Figure 1.** First 2000 samples after step 3 → `figures/part1_smoothed_first2000.png`
+The heart rate is found from the autocorrelation of a processed ECG signal. The raw ECG is
+first passed through three steps: a derivative, squaring, and a moving average. These steps
+turn every heartbeat into a single smooth pulse. The autocorrelation of the resulting signal
+is then computed. Since the pulses repeat once per beat, the autocorrelation is large at lags
+equal to the time between beats. The same processing is applied to both files, Data1 (normal
+ECG) and Data2 (atrial fibrillation). Both signals are sampled at a rate of 512 Hz, so the
+time between two samples is T = 1/512 s. Data1 contains 4170 samples, which is about
+8.1 seconds of recording.
+
+### 1.2 The ECG Signal
+
+Each heartbeat in an ECG produces a P wave, a QRS complex, and a T wave. The P wave
+corresponds to the depolarization of the atria, the QRS complex to the depolarization of the
+ventricles, and the T wave to the repolarization of the ventricles. The QRS complex has the
+largest slopes in the signal, and detecting it is usually the first step in finding the heart
+rate. A simple threshold on the raw signal is not reliable, because baseline drift can cause
+false detections. The processing steps below are used instead, so that each beat appears as
+one clear pulse.
+
+### 1.3 Step 1: Derivative
+
+The derivative of the signal is found using the following 5-point difference equation:
+
+$$y(nT) = \frac{1}{8T}\left[-x(nT-2T) - 2x(nT-T) + 2x(nT+T) + x(nT+2T)\right]$$
+
+The output at each sample depends on the two samples before it and the two samples after it.
+Since we are looking for large slopes in the signal, differentiating the ECG overcomes the
+baseline drift and keeps the steep parts of the QRS complex. The equation cannot be applied
+to the first two and the last two samples, since their neighbours lie outside the signal.
+These four output samples are set to zero.
+
+### 1.4 Step 2: Squaring
+
+The derivative is then squared sample by sample:
+
+$$y(nT) = \left[x(nT)\right]^2$$
+
+Squaring makes all data points positive. It also does nonlinear amplification of the output
+of the derivative, which emphasizes the higher frequencies, that is, predominantly the ECG
+frequencies.
+
+### 1.5 Step 3: Moving Average
+
+The squared signal is smoothed using a moving average window:
+
+$$y(nT) = \frac{1}{N}\left[x(nT-(N-1)T) + x(nT-(N-2)T) + \cdots + x(nT)\right]$$
+
+where N is the number of samples in the width of the window. Each output sample is the
+average of the current sample and the N − 1 samples before it. N should be set approximately
+the same as the widest possible QRS complex. The window size used is N = 31 samples, which
+at 512 Hz is about 60.5 ms. For the first 30 output samples, the samples before the start of
+the signal are taken as zero.
+
+This is a causal moving average, since it only uses the current and past samples. Writing
+N = 2L + 1 gives L = 15. The causal moving average is the symmetric moving average, which
+averages L samples on each side, shifted by L samples. That means the output is delayed by
+15 samples, or about 29 ms. This delay is the same for every beat, so it does not change
+the distance between pulses.
+
+### 1.6 Step 4: Autocorrelation
+
+The autocorrelation of the smoothed signal is computed using the following expression:
+
+$$A(m) = \sum_{i=1}^{n} x(i)\,x(i-m)$$
+
+where n is the number of samples and m is the lag. For each lag, every sample is multiplied
+by the sample m positions before it, and the products are summed. Terms where i − m falls
+outside the signal are taken as zero, so only n − m products contribute. The autocorrelation
+is computed for all lags from 0 to n − 1.
+
+At lag zero, every sample is multiplied by itself, so A(0) is the sum of the squared samples.
+When m equals the distance between two pulses, the pulses of the shifted signal fall on top
+of the pulses of the original, so the products are large and A(m) has a peak. For Data1,
+A(0) is the largest value, and peaks appear at one, two, and three times the distance between
+pulses. The peaks become smaller as m grows, since fewer products are added. The values are
+not normalised, so the peaks can be compared with A(0) directly.
+
+### 1.7 Implementation
+
+All four steps are implemented in Python in the file `src/ecg_pipeline.py`. Steps 1 to 3 are
+written as loops that follow the equations above term by term. For Step 4, the sum for each
+lag is computed using a dot product between the shifted and unshifted signal. The function
+`process_ecg` applies the four steps in order and returns both the smoothed signal and the
+autocorrelation. Both parts of the project use this same function, with N = 31 in both
+cases. The results were checked against the built-in NumPy convolution and correlation
+functions, and they match.
+
+### 1.8 Result of Steps 1 to 3
+
+Figure 1 shows the first 2000 samples of Data1 after the moving average. Each heartbeat
+appears as one tall pulse, with peaks at samples 469, 924, 1355, and 1802. The distance
+between consecutive pulses is between 431 and 455 samples, which is the time between beats
+that Part 1 measures using the autocorrelation. The small bumps that follow each pulse come
+from the T waves. They remain visible but are much smaller than the QRS pulses. The first
+pulse, at sample 32, is about half the height of the others. This is because the recording
+starts in the middle of a beat, so only part of that QRS complex is included.
+
+![Figure 1](fig1_smoothed_first2000.png)
+
+**Figure 1.** First 2000 samples of Data1 after the derivative, squaring, and moving average (N = 31).
 
 ## 2. Part 1: Heart Rate from Autocorrelation  *(Hazem)*
 

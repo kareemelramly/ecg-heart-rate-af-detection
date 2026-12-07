@@ -11,49 +11,75 @@ Contract (checked by tests/test_integration.py):
     moving_average(x, N)        -> 1-D np.ndarray, same length as x
     autocorrelation(x)          -> 1-D np.ndarray A, A[m] for m = 0..len(x)-1
     process_ecg(x, fs, N)       -> (smoothed, A)
+
+Steps 1-3 follow slides 10-12 of "ECG Processing.pdf".
 """
 import numpy as np
+import matplotlib.pyplot as plt
 
 
 def load_ecg(path):
     """Read a one-column text file of ECG samples into a 1-D float array."""
-    # TODO(Kareem)
-    raise NotImplementedError
+    return np.loadtxt(path).flatten()
 
 
 def derivative_5pt(x, fs):
-    """Slide 10: y(n) = (1/8T)[-x(n-2) - 2x(n-1) + 2x(n+1) + x(n+2)], T = 1/fs.
+    """Step 1 (slide 10):
+        y(nT) = (1/8T) [ -x(nT-2T) - 2x(nT-T) + 2x(nT+T) + x(nT+2T) ],  T = 1/fs
 
-    Output must be the same length as x. Document how you handle the
-    first and last 2 samples (e.g. zero-padding) in the report.
+    The formula needs 2 samples before and 2 after n, so the first 2 and
+    last 2 outputs cannot be computed; they are left as 0 (zero edges).
     """
-    # TODO(Kareem)
-    raise NotImplementedError
+    T = 1 / fs
+    n_samples = len(x)
+    y = np.zeros(n_samples)
+    for n in range(2, n_samples - 2):
+        y[n] = (1 / (8 * T)) * (-x[n - 2] - 2 * x[n - 1] + 2 * x[n + 1] + x[n + 2])
+    return y
 
 
 def square(x):
-    """Slide 11: y(n) = x(n)^2."""
-    # TODO(Kareem)
-    raise NotImplementedError
+    """Step 2 (slide 11):  y(nT) = [x(nT)]^2"""
+    n_samples = len(x)
+    y = np.zeros(n_samples)
+    for n in range(n_samples):
+        y[n] = x[n] ** 2
+    return y
 
 
 def moving_average(x, N):
-    """Slide 12: y(n) = (1/N) * sum_{k=0}^{N-1} x(n-k)  (causal window).
+    """Step 3 (slide 12):
+        y(nT) = (1/N) [ x(nT-(N-1)T) + x(nT-(N-2)T) + ... + x(nT) ]
 
-    Output must be the same length as x.
+    Causal window: the current sample and the N-1 samples before it.
+    For the first N-1 outputs, samples before the start are treated as 0.
     """
-    # TODO(Kareem)
-    raise NotImplementedError
+    n_samples = len(x)
+    y = np.zeros(n_samples)
+    for n in range(n_samples):
+        total = 0.0
+        for k in range(N):              # k = 0 .. N-1  ->  x(n), x(n-1), ..., x(n-N+1)
+            if n - k >= 0:
+                total += x[n - k]
+        y[n] = total / N
+    return y
 
 
 def autocorrelation(x):
-    """A(m) = sum_{i} x(i) * x(i-m), for lags m = 0 .. len(x)-1.
+    """Step 4:  A(m) = sum_{i=1}^{n} x(i) x(i-m),  for lags m = 0 .. n-1
 
-    Returns A with A[0] = energy (the maximum). Do NOT normalise here;
-    Hazem/Anan normalise by A[0] themselves if they need to.
+    Terms with i-m outside the signal are 0, so for lag m only the
+    n-m overlapping samples contribute. A[0] = energy = maximum.
+    Not normalised (Hazem/Anan divide by A[0] if they need to).
     """
-    # TODO(Kareem)
-    raise NotImplementedError
+    n_samples = len(x)
+    A = np.zeros(n_samples)
+    for m in range(n_samples):
+        # sum over i of x(i) * x(i-m) for i = m .. n-1
+        # np.dot does that sum in one line (a pure double loop is ~25M
+        # Python operations here and takes too long)
+        A[m] = np.dot(x[m:], x[:n_samples - m])
+    return A
 
 
 def process_ecg(x, fs, N):
@@ -67,5 +93,13 @@ def process_ecg(x, fs, N):
 
 def plot_smoothed(smoothed, n_plot, fs, out_path):
     """Deliverable: first n_plot samples of the signal after step 3. Save to out_path."""
-    # TODO(Kareem)  use matplotlib; label axes (sample index or time in s)
-    raise NotImplementedError
+    samples = np.arange(n_plot)
+    plt.figure(figsize=(10, 4))
+    plt.plot(samples, smoothed[:n_plot])
+    plt.xlabel("Sample index n  (fs = %d Hz, %.2f s shown)" % (fs, n_plot / fs))
+    plt.ylabel("Amplitude")
+    plt.title("Data1 after derivative, squaring and moving average (first %d samples)" % n_plot)
+    plt.grid(True)
+    plt.tight_layout()
+    plt.savefig(out_path, dpi=150)
+    plt.close()
