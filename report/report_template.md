@@ -112,11 +112,36 @@ starts in the middle of a beat, so only part of that QRS complex is included.
 
 ## 2. Part 1: Heart Rate from Autocorrelation  *(Hazem)*
 
-**Figure 2.** A(m) for Data1 → `figures/part1_autocorr.png`
+The autocorrelation is searched for local maxima only in the lag range that
+corresponds to plausible heart rates of 40–200 bpm. Lag zero is excluded
+because it is the signal energy, not a beat period. The peak finder returns
+the local maxima in this range in ascending lag order. The beat period is
+selected as the peak with the largest autocorrelation value; the rate is then
+calculated as
 
-- Proposed method (peak search window, HR = 60·fs / lag)
-- Result: ___ bpm (from `results.txt`)
-- Sanity check against manual R-R count
+$$\text{HR} = \frac{60 f_s}{m_{\mathrm{peak}}}\ \text{bpm}$$
+
+where \(f_s = 512\) Hz and \(m_{\mathrm{peak}}\) is the selected lag in samples.
+Restricting the search avoids interpreting the large zero-lag value or
+unphysiologically short/long periods as heartbeats.
+
+![Figure 2](../figures/part1_autocorr.png)
+
+**Figure 2.** Data1 autocorrelation \(A(m)\) within the 40–200 bpm lag range.
+The red markers show local maxima considered by the peak finder.
+
+The strongest peak in Data1 occurs at \(m_{\mathrm{peak}} = 456\) samples.
+Therefore,
+
+$$\text{HR} = \frac{60 \times 512}{456} = 67.4\ \text{bpm}$$
+
+As a sanity check, the four prominent smoothed pulses in Figure 1 occur at
+samples 469, 924, 1355, and 1802. Their three intervals average
+\((455 + 431 + 447)/3 = 444.3\) samples, corresponding to approximately
+69.1 bpm. This manual estimate is close to the autocorrelation estimate; the
+small difference is expected because the autocorrelation selects one
+representative period from an 8.1-second recording with slightly varying
+intervals.
 
 ## 3. Part 2: Detecting Atrial Fibrillation  *(Anan)*
 

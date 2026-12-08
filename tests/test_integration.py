@@ -68,6 +68,27 @@ def test_heart_rate_in_range():
     assert HR_MIN_BPM <= hr <= HR_MAX_BPM
 
 
+def test_heart_rate_uses_strongest_plausible_autocorrelation_peak():
+    from heart_rate import estimate_heart_rate, find_autocorr_peaks
+
+    A = np.zeros(1000)
+    A[200] = 10
+    A[300] = 20
+    peaks = find_autocorr_peaks(A, FS)
+    assert np.array_equal(peaks, [200, 300])
+    assert estimate_heart_rate(A, FS) == 60 * FS / 300
+
+
+def test_plot_autocorr_saves_figure(tmp_path):
+    from heart_rate import find_autocorr_peaks, plot_autocorr
+
+    A = np.zeros(1000)
+    A[300] = 1
+    out_path = tmp_path / "autocorr.png"
+    plot_autocorr(A, FS, out_path, "Autocorrelation", find_autocorr_peaks(A, FS))
+    assert out_path.is_file()
+
+
 # ---------- Anan's contract ----------
 def test_af_measure_orders_datasets():
     from af_measure import af_measure
