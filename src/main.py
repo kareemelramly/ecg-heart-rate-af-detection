@@ -12,7 +12,7 @@ matplotlib.use("Agg")
 from config import DATA1, DATA2, FS, MA_WINDOW, N_PLOT, FIG_DIR, RESULTS_FILE
 from ecg_pipeline import load_ecg, process_ecg, plot_smoothed
 from heart_rate import find_autocorr_peaks, estimate_heart_rate, plot_autocorr
-from af_measure import af_measure
+from af_measure import af_measure, af_measure_std
 
 
 def main():
@@ -36,6 +36,9 @@ def main():
     m1, m2 = af_measure(A1, FS), af_measure(A2, FS)
     lines.append(f"AF measure, Data1 (normal): {m1:.4f}")
     lines.append(f"AF measure, Data2 (AF):     {m2:.4f}")
+    s1_std, s2_std = af_measure_std(A1, FS), af_measure_std(A2, FS)
+    lines.append(f"Peak-spacing std/mean, Data1 (normal): {s1_std:.4f}")
+    lines.append(f"Peak-spacing std/mean, Data2 (AF):     {s2_std:.4f}")
 
     RESULTS_FILE.write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
